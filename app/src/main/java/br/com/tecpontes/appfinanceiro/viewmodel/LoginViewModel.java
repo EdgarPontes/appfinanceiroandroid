@@ -184,12 +184,9 @@ public class LoginViewModel extends ViewModel {
             _emailError.setValue(null);
         }
 
-        // Valida senha
+        // Valida senha (no login não se aplica política de tamanho: apenas não vazia)
         if (password.trim().isEmpty()) {
             _passwordError.setValue("Senha é obrigatória");
-            isValid = false;
-        } else if (password.length() < 6) {
-            _passwordError.setValue("Senha deve ter pelo menos 6 caracteres");
             isValid = false;
         } else {
             _passwordError.setValue(null);

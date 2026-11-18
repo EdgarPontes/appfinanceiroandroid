@@ -42,8 +42,14 @@ public class FinanceSpaceInvitationActivity extends AppCompatActivity {
 
         invitationToken = getIntent().getStringExtra(EXTRA_INVITATION_TOKEN);
         if (invitationToken == null) invitationToken = tokenFromIntent(getIntent());
-        if (invitationToken == null || invitationToken.trim().isEmpty()) {
+        invitationToken = invitationToken == null ? null : invitationToken.trim();
+        if (invitationToken == null || invitationToken.isEmpty()) {
             showError("O link do convite está incompleto.");
+            return;
+        }
+        // O token é base64url de 32 bytes (43 chars). Valida antes de chamar a API.
+        if (!invitationToken.matches("[A-Za-z0-9_-]{40,128}")) {
+            showError("O link do convite é inválido.");
             return;
         }
 

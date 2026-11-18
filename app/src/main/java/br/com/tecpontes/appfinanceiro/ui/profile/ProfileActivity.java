@@ -187,8 +187,8 @@ public class ProfileActivity extends AppCompatActivity {
     private void changePassword() {
         String password = binding.newPasswordEditText.getText().toString();
         String confirmation = binding.confirmPasswordEditText.getText().toString();
-        if (password.length() < 6) {
-            binding.newPasswordEditText.setError("A senha deve ter no mínimo 6 caracteres.");
+        if (password.length() < 8) {
+            binding.newPasswordEditText.setError("A senha deve ter no mínimo 8 caracteres.");
             return;
         }
         if (!password.equals(confirmation)) {

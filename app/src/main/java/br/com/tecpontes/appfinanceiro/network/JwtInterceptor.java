@@ -38,7 +38,10 @@ public class JwtInterceptor implements Interceptor {
         boolean hasExplicitAuthorization = original.header("Authorization") != null;
         boolean authenticatedRequest = hasExplicitAuthorization || (token != null && !token.isEmpty());
 
-        Log.d("JwtInterceptor", "Interceptando requisição para: " + original.url());
+        if (BuildConfig.DEBUG) {
+            // Loga apenas o path (sem query string, que pode conter IDs/filtros).
+            Log.d("JwtInterceptor", "Requisitando " + original.url().encodedPath());
+        }
 
         // Adiciona o token JWT se disponível
         Request.Builder builder = original.newBuilder();
@@ -46,11 +49,11 @@ public class JwtInterceptor implements Interceptor {
         builder.header("X-App-Version", BuildConfig.VERSION_NAME);
         if (!hasExplicitAuthorization && token != null && !token.isEmpty()) {
             builder.header("Authorization", "Bearer " + token);
-            Log.d("JwtInterceptor", "Token JWT adicionado à requisição");
+            if (BuildConfig.DEBUG) Log.d("JwtInterceptor", "Token JWT adicionado à requisição");
         } else if (hasExplicitAuthorization) {
-            Log.d("JwtInterceptor", "Autorização explícita preservada para a requisição");
+            if (BuildConfig.DEBUG) Log.d("JwtInterceptor", "Autorização explícita preservada");
         } else {
-            Log.d("JwtInterceptor", "Nenhum token disponível para adicionar");
+            if (BuildConfig.DEBUG) Log.d("JwtInterceptor", "Nenhum token disponível para adicionar");
         }
 
         String activeSpaceId = activeFinanceSpaceStore.getActiveSpaceId();
@@ -64,7 +67,7 @@ public class JwtInterceptor implements Interceptor {
 
         // Trata expiração em qualquer endpoint que tenha recebido um token.
         if (response.code() == 401 && authenticatedRequest) {
-            Log.d("JwtInterceptor", "401 detectado — encerrando sessão e notificando a interface");
+            if (BuildConfig.DEBUG) Log.d("JwtInterceptor", "401 detectado — encerrando sessão");
             tokenManager.notifySessionExpired();
         }
 

@@ -1,6 +1,7 @@
 package br.com.tecpontes.appfinanceiro.di;
 
 import android.util.Log;
+import br.com.tecpontes.appfinanceiro.BuildConfig;
 import br.com.tecpontes.appfinanceiro.network.ApiService;
 import br.com.tecpontes.appfinanceiro.network.JwtInterceptor;
 import com.google.gson.Gson;
@@ -22,10 +23,9 @@ import javax.inject.Singleton;
 @InstallIn(SingletonComponent.class)
 public class NetworkModule {
 
-    public static final String SERVER_BASE_URL = "https://appfinanceiro.tecpontes.com.br";
-    //public static final String SERVER_BASE_URL = "http://192.168.200.113:3000";
+    //public static final String SERVER_BASE_URL = "https://appfinanceiro.tecpontes.com.br";
+    public static final String SERVER_BASE_URL = "http://172.16.102.48:3000";
     public static final String BASE_URL = SERVER_BASE_URL + "/api/";
-    //private static final String BASE_URL = "http://172.16.102.48:5000/api/"; // API local
     private static final String TAG = "NetworkModule";
 
     @Provides
@@ -41,8 +41,10 @@ public class NetworkModule {
     public HttpLoggingInterceptor provideLoggingInterceptor() {
         HttpLoggingInterceptor logging = new HttpLoggingInterceptor();
         logging.redactHeader("Authorization");
-        // Never log request/response bodies: they may contain JWTs, FCM tokens, or finance data.
-        logging.setLevel(HttpLoggingInterceptor.Level.BASIC);
+        // Em release não loga rede; em debug, apenas método/URL (sem corpos com JWTs/dados).
+        logging.setLevel(BuildConfig.DEBUG
+                ? HttpLoggingInterceptor.Level.BASIC
+                : HttpLoggingInterceptor.Level.NONE);
         return logging;
     }
 

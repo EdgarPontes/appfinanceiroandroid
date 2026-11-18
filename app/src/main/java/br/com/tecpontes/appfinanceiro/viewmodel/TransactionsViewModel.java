@@ -395,13 +395,11 @@ public class TransactionsViewModel extends ViewModel {
     /**
      * Importa arquivo OFX
      */
-    public void importOfx(@NonNull Uri fileUri, @NonNull String filePath) {
-        Log.d(TAG, "Importando arquivo OFX: " + filePath);
-
+    public void importOfx(@NonNull Uri fileUri) {
         _loading.setValue(true);
         _error.setValue(null);
 
-        transactionRepository.importOfx(fileUri, filePath, new TransactionRepository.ImportCallback() {
+        transactionRepository.importOfx(fileUri, new TransactionRepository.ImportCallback() {
             @Override
             public void onSuccess(int count) {
                 _loading.postValue(false);

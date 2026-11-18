@@ -1,5 +1,6 @@
 package br.com.tecpontes.appfinanceiro.di;
 
+import android.content.Context;
 import br.com.tecpontes.appfinanceiro.data.local.dao.AccountDao;
 import br.com.tecpontes.appfinanceiro.data.local.dao.TransactionDao;
 import br.com.tecpontes.appfinanceiro.data.repository.AccountRepository;
@@ -12,6 +13,7 @@ import br.com.tecpontes.appfinanceiro.utils.TokenManager;
 import dagger.Module;
 import dagger.Provides;
 import dagger.hilt.InstallIn;
+import dagger.hilt.android.qualifiers.ApplicationContext;
 import dagger.hilt.components.SingletonComponent;
 import javax.inject.Singleton;
 
@@ -37,10 +39,11 @@ public class RepositoryModule {
     @Provides
     @Singleton
     public TransactionRepository provideTransactionRepository(
+            @ApplicationContext Context context,
             ApiService apiService,
             TransactionDao transactionDao,
             PendingTransactionQueue pendingQueue) {
-        return new TransactionRepository(apiService, transactionDao, pendingQueue);
+        return new TransactionRepository(context, apiService, transactionDao, pendingQueue);
     }
 
     @Provides

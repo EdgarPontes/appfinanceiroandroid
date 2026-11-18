@@ -1002,8 +1002,8 @@ public class TransactionsActivity extends AppCompatActivity {
 
     private void handleOfxFileSelection(Uri uri) {
         if (uri != null) {
-            Log.d(TAG, "Arquivo OFX selecionado: " + uri.getPath());
-            transactionsViewModel.importOfx(uri, uri.getPath());
+            Log.d(TAG, "Arquivo OFX selecionado");
+            transactionsViewModel.importOfx(uri);
         }
     }
 

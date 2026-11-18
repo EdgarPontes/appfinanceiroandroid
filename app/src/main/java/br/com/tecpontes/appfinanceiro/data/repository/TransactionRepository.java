@@ -1,5 +1,7 @@
 package br.com.tecpontes.appfinanceiro.data.repository;
 
+import android.content.ContentResolver;
+import android.content.Context;
 import android.net.Uri;
 import android.util.Log;
 import androidx.annotation.NonNull;
@@ -18,11 +20,16 @@ import br.com.tecpontes.appfinanceiro.network.ApiService;
 import br.com.tecpontes.appfinanceiro.utils.ApiErrorUtils;
 import br.com.tecpontes.appfinanceiro.utils.NetworkErrors;
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import javax.inject.Inject;
 import javax.inject.Singleton;
+import dagger.hilt.android.qualifiers.ApplicationContext;
 import okhttp3.MediaType;
 import okhttp3.MultipartBody;
 import okhttp3.RequestBody;
@@ -38,7 +45,9 @@ import retrofit2.Response;
 public class TransactionRepository {
 
     private static final String TAG = "TransactionRepository";
+    private static final long MAX_OFX_BYTES = 5 * 1024 * 1024;
 
+    private final Context context;
     private final ApiService apiService;
     private final TransactionDao transactionDao;
     private final PendingTransactionQueue pendingQueue;
@@ -46,9 +55,11 @@ public class TransactionRepository {
 
     @Inject
     public TransactionRepository(
+            @ApplicationContext Context context,
             ApiService apiService,
             TransactionDao transactionDao,
             PendingTransactionQueue pendingQueue) {
+        this.context = context.getApplicationContext();
         this.apiService = apiService;
         this.transactionDao = transactionDao;
         this.pendingQueue = pendingQueue;
@@ -405,66 +416,96 @@ public class TransactionRepository {
     }
 
     /**
-     * Importa arquivo OFX
+     * Importa arquivo OFX lendo o conteúdo via ContentResolver (nunca pelo path da URI).
      */
-    public void importOfx(@NonNull Uri fileUri, @NonNull String filePath, @NonNull ImportCallback callback) {
-        Log.d(TAG, "Importando arquivo OFX: " + filePath);
+    public void importOfx(@NonNull Uri fileUri, @NonNull ImportCallback callback) {
+        executorService.execute(() -> {
+            File tempFile = null;
+            try {
+                tempFile = copyUriToCache(fileUri);
+                RequestBody requestFile = RequestBody.create(
+                        MediaType.parse("application/octet-stream"), tempFile);
+                MultipartBody.Part body = MultipartBody.Part.createFormData(
+                        "file", tempFile.getName(), requestFile);
+                enqueueOfxImport(body, callback, tempFile);
+            } catch (Exception e) {
+                if (tempFile != null) tempFile.delete();
+                Log.e(TAG, "Erro ao ler arquivo OFX", e);
+                callback.onError("Não foi possível ler o arquivo OFX.");
+            }
+        });
+    }
 
-        try {
-            File file = new File(fileUri.getPath());
-            RequestBody requestFile = RequestBody.create(MediaType.parse("application/octet-stream"), file);
-            MultipartBody.Part body = MultipartBody.Part.createFormData("file", file.getName(), requestFile);
-
-            Call<List<TransactionDto>> call = apiService.importOfx(body);
-
-            call.enqueue(new Callback<List<TransactionDto>>() {
-                @Override
-                public void onResponse(@NonNull Call<List<TransactionDto>> call,
-                                     @NonNull Response<List<TransactionDto>> response) {
-                    if (response.isSuccessful() && response.body() != null) {
-                        List<TransactionDto> importedTransactions = response.body();
-
-                        // Salva transações importadas no banco
-                        executorService.execute(() -> {
-                            try {
-                                for (TransactionDto dto : importedTransactions) {
-                                    Transaction transaction = new Transaction(
-                                        dto.getId(),
-                                        dto.getAccountId(),
-                                        dto.getAmount(),
-                                        dto.getDate(),
-                                        dto.getCategory(),
-                                        dto.getNote(),
-                                        dto.getType()
-                                    );
-                                    transactionDao.insert(transaction);
-                                }
-
-                                Log.d(TAG, "OFX importado com sucesso: " + importedTransactions.size() + " transações");
-                                callback.onSuccess(importedTransactions.size());
-                            } catch (Exception e) {
-                                Log.e(TAG, "Erro ao salvar transações do OFX", e);
-                                callback.onError("Erro ao salvar: " + e.getMessage());
+    private void enqueueOfxImport(
+            @NonNull MultipartBody.Part body,
+            @NonNull ImportCallback callback,
+            @NonNull File tempFile) {
+        apiService.importOfx(body).enqueue(new Callback<List<TransactionDto>>() {
+            @Override
+            public void onResponse(@NonNull Call<List<TransactionDto>> call,
+                                   @NonNull Response<List<TransactionDto>> response) {
+                tempFile.delete();
+                if (response.isSuccessful() && response.body() != null) {
+                    List<TransactionDto> importedTransactions = response.body();
+                    executorService.execute(() -> {
+                        try {
+                            for (TransactionDto dto : importedTransactions) {
+                                Transaction transaction = new Transaction(
+                                    dto.getId(),
+                                    dto.getAccountId(),
+                                    dto.getAmount(),
+                                    dto.getDate(),
+                                    dto.getCategory(),
+                                    dto.getNote(),
+                                    dto.getType()
+                                );
+                                transactionDao.insert(transaction);
                             }
-                        });
-                    } else {
-                        Log.d(TAG, "Erro na importação OFX: " + response.message());
-                        callback.onError("Erro na importação: " + response.message());
-                    }
+                            Log.d(TAG, "OFX importado com sucesso: "
+                                    + importedTransactions.size() + " transações");
+                            callback.onSuccess(importedTransactions.size());
+                        } catch (Exception e) {
+                            Log.e(TAG, "Erro ao salvar transações do OFX", e);
+                            callback.onError("Erro ao salvar: " + e.getMessage());
+                        }
+                    });
+                } else {
+                    Log.d(TAG, "Erro na importação OFX: " + response.message());
+                    callback.onError("Erro na importação: " + response.message());
                 }
+            }
 
-                @Override
-                public void onFailure(@NonNull Call<List<TransactionDto>> call, @NonNull Throwable t) {
-                    Log.e(TAG, "Falha na importação OFX", t);
-                    callback.onError(NetworkErrors.message(
+            @Override
+            public void onFailure(@NonNull Call<List<TransactionDto>> call, @NonNull Throwable t) {
+                tempFile.delete();
+                Log.e(TAG, "Falha na importação OFX", t);
+                callback.onError(NetworkErrors.message(
                         t, "Não foi possível carregar as transações. Tente novamente."));
-                }
-            });
+            }
+        });
+    }
 
-        } catch (Exception e) {
-            Log.e(TAG, "Erro ao preparar arquivo OFX", e);
-            callback.onError("Erro ao preparar arquivo: " + e.getMessage());
+    /** Copia o conteúdo da URI para um arquivo temporário no cache do app. */
+    @NonNull
+    private File copyUriToCache(@NonNull Uri uri) throws IOException {
+        ContentResolver resolver = context.getContentResolver();
+        File cacheFile = new File(context.getCacheDir(),
+                "ofx-upload-" + System.currentTimeMillis() + ".ofx");
+        try (InputStream input = resolver.openInputStream(uri);
+             OutputStream output = new FileOutputStream(cacheFile)) {
+            if (input == null) throw new IOException("URI sem conteúdo acessível");
+            byte[] buffer = new byte[8192];
+            int count;
+            long total = 0;
+            while ((count = input.read(buffer)) != -1) {
+                total += count;
+                if (total > MAX_OFX_BYTES) {
+                    throw new IOException("Arquivo excede o limite de 5 MB");
+                }
+                output.write(buffer, 0, count);
+            }
         }
+        return cacheFile;
     }
 
     /**

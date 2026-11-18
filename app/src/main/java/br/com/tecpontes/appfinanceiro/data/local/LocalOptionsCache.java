@@ -8,6 +8,7 @@ import br.com.tecpontes.appfinanceiro.model.AccountDto;
 import br.com.tecpontes.appfinanceiro.model.CategoryDto;
 import br.com.tecpontes.appfinanceiro.model.CreditCardDto;
 import br.com.tecpontes.appfinanceiro.utils.TokenManager;
+import br.com.tecpontes.appfinanceiro.utils.SecurePreferences;
 import br.com.tecpontes.appfinanceiro.data.repository.ActiveFinanceSpaceStore;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
@@ -22,7 +23,8 @@ import javax.inject.Singleton;
 @Singleton
 public class LocalOptionsCache {
 
-    private static final String PREF_NAME = "app_financeiro_options_cache";
+    private static final String PREF_NAME = "app_financeiro_options_cache_secure";
+    private static final String LEGACY_PREF_NAME = "app_financeiro_options_cache";
     private static final String KEY_OWNER = "owner";
     private static final String KEY_ACCOUNTS = "accounts";
     private static final String KEY_CATEGORIES = "categories";
@@ -38,7 +40,9 @@ public class LocalOptionsCache {
             @ApplicationContext Context context,
             TokenManager tokenManager,
             ActiveFinanceSpaceStore activeFinanceSpaceStore) {
-        this.preferences = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        this.preferences = SecurePreferences.get(context, PREF_NAME);
+        // Cache antigo em texto puro: descartado (é reconstruído a partir da API).
+        context.deleteSharedPreferences(LEGACY_PREF_NAME);
         this.tokenManager = tokenManager;
         this.activeFinanceSpaceStore = activeFinanceSpaceStore;
     }

@@ -22,7 +22,8 @@ import org.json.JSONObject;
 @Singleton
 public class TokenManager {
 
-    private static final String PREF_NAME = "app_financeiro_prefs";
+    private static final String PREF_NAME = "app_financeiro_secure_prefs";
+    private static final String LEGACY_PREF_NAME = "app_financeiro_prefs";
     private static final String KEY_TOKEN = "jwt_token";
     private static final String KEY_USER_EMAIL = "user_email";
 
@@ -38,7 +39,28 @@ public class TokenManager {
 
     @Inject
     public TokenManager(@ApplicationContext Context context) {
-        this.preferences = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        this.preferences = SecurePreferences.get(context, PREF_NAME);
+        migrateLegacyPreferences(context);
+    }
+
+    /** Migra token/email do armazenamento antigo em texto puro (executa uma vez). */
+    private void migrateLegacyPreferences(@NonNull Context context) {
+        SharedPreferences legacy =
+                context.getSharedPreferences(LEGACY_PREF_NAME, Context.MODE_PRIVATE);
+        String token = legacy.getString(KEY_TOKEN, null);
+        String email = legacy.getString(KEY_USER_EMAIL, null);
+        if (token == null && email == null) {
+            if (!legacy.getAll().isEmpty()) {
+                context.deleteSharedPreferences(LEGACY_PREF_NAME);
+            }
+            return;
+        }
+        SharedPreferences.Editor editor = preferences.edit();
+        if (token != null) editor.putString(KEY_TOKEN, token);
+        if (email != null) editor.putString(KEY_USER_EMAIL, email);
+        editor.apply();
+        context.deleteSharedPreferences(LEGACY_PREF_NAME);
+        android.util.Log.d("TokenManager", "Sessão migrada para armazenamento criptografado");
     }
 
     /**
@@ -87,7 +109,6 @@ public class TokenManager {
             editor.remove(KEY_USER_EMAIL);
         }
         editor.apply();
-        android.util.Log.d("TokenManager", "Email do usuário salvo: " + email);
     }
 
     /**
@@ -173,7 +194,6 @@ public class TokenManager {
         return "TokenManager{" +
                 "hasToken=" + (getToken() != null) +
                 ", tokenLength=" + (getToken() != null ? getToken().length() : 0) +
-                ", userEmail=" + getUserEmail() +
                 '}';
     }
 }

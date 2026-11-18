@@ -17,6 +17,10 @@ public interface PendingTransactionDao {
     @Query("SELECT * FROM pending_transactions ORDER BY createdAt ASC")
     LiveData<List<PendingTransaction>> observeAll();
 
+    /** Leitura síncrona usada apenas na migração para o banco criptografado. */
+    @Query("SELECT * FROM pending_transactions")
+    List<PendingTransaction> getAllSync();
+
     @Query("SELECT * FROM pending_transactions WHERE status = 'PENDING' "
             + "AND ownerEmail = :ownerEmail ORDER BY createdAt ASC")
     List<PendingTransaction> getReadyToSync(String ownerEmail);

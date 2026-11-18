@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import br.com.tecpontes.appfinanceiro.data.local.dao.AccountDao
 import br.com.tecpontes.appfinanceiro.data.local.dao.TransactionDao
+import br.com.tecpontes.appfinanceiro.utils.SecurePreferences
 import br.com.tecpontes.appfinanceiro.utils.TokenManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.ExecutorService
@@ -20,8 +21,13 @@ class ActiveFinanceSpaceStore @Inject constructor(
     private val transactionDao: TransactionDao,
 ) {
     private val preferences: SharedPreferences =
-        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        SecurePreferences.get(context, PREF_NAME)
     private val cacheExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+
+    init {
+        // Seleção antiga em texto puro: descartada (é apenas uma preferência local).
+        context.deleteSharedPreferences(LEGACY_PREF_NAME)
+    }
 
     fun getActiveSpaceId(): String? {
         val key = currentKey() ?: return null
@@ -56,7 +62,8 @@ class ActiveFinanceSpaceStore @Inject constructor(
     }
 
     private companion object {
-        const val PREF_NAME = "active_finance_space_prefs"
+        const val PREF_NAME = "active_finance_space_prefs_secure"
+        const val LEGACY_PREF_NAME = "active_finance_space_prefs"
         const val KEY_PREFIX = "active_space_"
         const val KEY_LAST_ACTIVE_CONTEXT = "last_active_context"
         const val PERSONAL_SPACE = "personal"

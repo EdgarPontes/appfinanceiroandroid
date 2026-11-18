@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Apenas em builds de debug: permite HTTP para APIs locais de desenvolvimento.
+         O build de release mantém o tráfego em texto puro bloqueado. -->
+    <application android:usesCleartextTraffic="true" />
+</manifest>

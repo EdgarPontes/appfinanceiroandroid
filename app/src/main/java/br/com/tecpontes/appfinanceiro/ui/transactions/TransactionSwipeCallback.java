@@ -78,10 +78,22 @@ public class TransactionSwipeCallback extends ItemTouchHelper.SimpleCallback {
     }
 
     @Override
+    public void clearView(@NonNull RecyclerView recyclerView,
+                          @NonNull RecyclerView.ViewHolder viewHolder) {
+        super.clearView(recyclerView, viewHolder);
+        viewHolder.itemView.setTranslationX(0f);
+        viewHolder.itemView.setTranslationY(0f);
+        viewHolder.itemView.invalidate();
+        recyclerView.postInvalidateOnAnimation();
+    }
+
+    @Override
     public void onChildDraw(@NonNull Canvas canvas, @NonNull RecyclerView recyclerView,
                             @NonNull RecyclerView.ViewHolder viewHolder,
                             float dX, float dY, int actionState, boolean isCurrentlyActive) {
-        if (actionState == ItemTouchHelper.ACTION_STATE_SWIPE && dX != 0f) {
+        // The label belongs to the finger-driven gesture, not the recovery animation.
+        // Drawing it while ItemTouchHelper settles the row can leave stale pixels behind.
+        if (actionState == ItemTouchHelper.ACTION_STATE_SWIPE && isCurrentlyActive && dX != 0f) {
             View itemView = viewHolder.itemView;
             TransactionListItemDto item = adapter.getItem(viewHolder.getBindingAdapterPosition());
             boolean reconcile = dX > 0;
